@@ -92,7 +92,7 @@ main{padding-bottom:calc(110px + var(--sab))}
 
 /* project */
 .seg{display:flex;background:var(--desk-2);border-radius:10px;padding:3px;gap:3px}
-.seg button{flex:1;height:36px;border:0;border-radius:8px;background:transparent;font-weight:500;color:var(--muted)}
+.seg button{flex:1;min-width:0;height:36px;border:0;border-radius:8px;background:transparent;font-weight:500;font-size:14px;padding:0 2px;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--card-ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
 .stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 4px;color:var(--muted);font-size:14px}
 .stats b{color:var(--ink)}
@@ -189,13 +189,49 @@ main{padding-bottom:calc(110px + var(--sab))}
 .banner span{display:block;color:var(--card-muted);font-size:14px;margin-bottom:10px}
 .banner .btnrow .item{margin-bottom:0;min-height:44px;background:var(--desk-2);color:var(--ink)}
 
+/* large and compact (grid) views */
+.lane.large .card{flex:0 0 min(90vw,440px);min-height:300px}
+.lane.large .card h3{font-size:16px}
+.lane.large .card .sum{font-size:18px;line-height:28px;-webkit-line-clamp:10;
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,var(--line) 27px,var(--line) 28px)}
+.lane.large .card .meta{font-size:15px}
+.lane.large .num{font-size:17px}
+.lane.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;overflow:visible;scroll-snap-type:none;padding:10px 0 14px;margin:0}
+.tile{position:relative;aspect-ratio:1;min-width:0;padding:0;border:0;border-bottom:4px solid var(--st,#7e8a85);border-radius:6px;background:var(--card);color:var(--card-ink);font:700 12px var(--mono);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.tile.s-Idea{--st:#7e8a85}.tile.s-Drafted{--st:#3c8f63}.tile.s-Needs{--st:#c47f22}
+.tile:active{filter:brightness(.9)}
+.tile.dim{opacity:.2}
+.lane.grid .addtile{flex:none;min-height:0;aspect-ratio:1;font-size:22px;border-radius:6px;padding:0}
+.legend{margin:6px 0 0;font-size:13px;color:var(--muted)}
+
+/* iPad and wide screens */
+@media (min-width:768px){
+  main.pad{max-width:1500px;margin-left:auto;margin-right:auto}
+  .lane:not(.grid){display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;overflow:visible;scroll-snap-type:none;margin:0;padding:10px 0 18px}
+  .lane.large:not(.grid){grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+  .lane>.card+.card::before{display:none}
+  .card{min-height:230px}
+  .card .sum{font-size:16px}
+  .addtile{min-height:230px}
+  .lane.grid{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+  .projs{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+  .rows{display:grid;grid-template-columns:repeat(2,1fr)}
+  .rows .row.add{grid-column:1/-1}
+  .bottombar{display:flex;justify-content:center}
+  .primary{max-width:440px}
+  .edbody>*{max-width:720px;margin-left:auto;margin-right:auto}
+  .sheet{left:50%;right:auto;width:min(560px,100%);transform:translateX(-50%)}
+  .tools{max-width:900px}
+}
+
 /* drag to reorder */
-.card,.row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.card,.row,.tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body.dragging{-webkit-user-select:none;user-select:none}
 body.dragging .lane{scroll-snap-type:none}
 .ghost{position:fixed!important;pointer-events:none;z-index:60;margin:0!important;flex:none!important;transform:scale(1.03) rotate(1.5deg);opacity:.96;box-shadow:0 14px 32px rgba(0,0,0,.4)!important}
-.dragsrc{opacity:0!important;flex:0 0 0!important;width:0!important;min-width:0!important;max-height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important}
+.dragsrc{position:absolute!important;opacity:0!important;width:0!important;height:0!important;min-width:0!important;max-height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important}
 .ph-card{flex:0 0 min(82vw,320px);min-height:210px;border:2px dashed var(--accent);border-radius:6px;background:rgba(127,140,134,.14)}
+.ph-tile{aspect-ratio:1;border:2px dashed var(--accent);border-radius:6px;background:rgba(127,140,134,.14)}
 .ph-row{min-height:56px;border-bottom:2px dashed var(--accent);background:rgba(127,140,134,.14)}
 </style>
 </head>
@@ -241,6 +277,8 @@ function fmtDate(t){try{return new Date(t).toLocaleDateString(undefined,{month:'
 /* ---------- filters ---------- */
 function newF(){return{q:'',status:'',chr:'',loc:''}}
 var F=newF();
+var MODES=['large','board','grid','list'];
+function curMode(){return MODES.indexOf(db.mode)>=0?db.mode:'board'}
 function filterOn(){return !!(F.q||F.status||F.chr||F.loc)}
 var TIMEW={};'day night morning evening afternoon dawn dusk later continuous sunset sunrise midnight noon twilight early late moments same before after that next the hours minutes days sol of'.split(' ').forEach(function(w){TIMEW[w]=1});
 function locName(h){
@@ -344,7 +382,7 @@ function projectHTML(p){
   var h='<header class="nav"><button class="nbtn back" data-a="back">&#8249; Projects</button><div class="ttl">'+esc(p.title)+'</div>'+themeSwitch()+'<button class="nbtn more" data-a="proj-menu" aria-label="Project options">&middot;&middot;&middot;</button></header><main class="pad">';
   allCards(p).forEach(function(x){counts[x.card.status]++});
   var total=sceneCount(p);
-  h+='<div class="seg" role="tablist"><button data-a="mode" data-m="board" class="'+(db.mode!=='list'?'on':'')+'">Cards</button><button data-a="mode" data-m="list" class="'+(db.mode==='list'?'on':'')+'">List</button></div>';
+  h+='<div class="seg" role="tablist">'+[['large','Large'],['board','Cards'],['grid','Compact'],['list','List']].map(function(m){return'<button data-a="mode" data-m="'+m[0]+'" class="'+(curMode()===m[0]?'on':'')+'">'+m[1]+'</button>'}).join('')+'</div>';
   h+='<div class="stats"><span><b>'+total+'</b> '+(total===1?'scene':'scenes')+'</span><span><i class="dot s-Idea"></i>'+counts['Idea']+' idea</span><span><i class="dot s-Drafted"></i>'+counts['Drafted']+' drafted</span><span><i class="dot s-Needs"></i>'+counts['Needs work']+' needs work</span></div>';
   if(!p.acts.length){
     h+='<div class="empty"><b>Add your first act</b>Acts hold your scene cards. Start with Act One, then add cards inside it.</div>';
@@ -362,18 +400,23 @@ function actsHTML(p){
   var h='',n=0,on=filterOn(),shown=0,nums={};
   allCards(p).forEach(function(x){nums[x.card.id]=++n});
   p.acts.forEach(function(a){
-    var list=on?a.cards.filter(matches):a.cards;
-    if(on&&!list.length)return;
+    var mode=curMode(),list=on?a.cards.filter(matches):a.cards;
+    if(on&&!list.length&&mode!=='grid')return;
     shown+=list.length;
     h+='<section class="act"><div class="acthead"><div class="an"><div class="actname">'+esc(a.name||'Act')+'</div>'+(a.note?'<div class="actnote">'+esc(a.note)+'</div>':'')+'</div>'+
-      '<span class="count">'+(on?list.length+' of '+a.cards.length:a.cards.length)+((on?a.cards.length:a.cards.length)===1?' scene':' scenes')+'</span><button class="nbtn more" data-a="act-menu" data-act="'+esc(a.id)+'" aria-label="Act options">&middot;&middot;&middot;</button></div>';
-    if(db.mode==='list'){
+      '<span class="count">'+(on?list.length+' of '+a.cards.length:a.cards.length)+(a.cards.length===1?' scene':' scenes')+'</span><button class="nbtn more" data-a="act-menu" data-act="'+esc(a.id)+'" aria-label="Act options">&middot;&middot;&middot;</button></div>';
+    if(mode==='grid'){
+      h+='<div class="lane grid" data-lane="'+esc(a.id)+'">';
+      a.cards.forEach(function(c){h+=tileHTML(c,nums[c.id],on&&!matches(c))});
+      if(!on)h+='<button class="addtile" data-a="add-card" data-act="'+esc(a.id)+'" aria-label="Add scene">+</button>';
+      h+='</div>';
+    }else if(mode==='list'){
       h+='<div class="rows" data-lane="'+esc(a.id)+'">';
       list.forEach(function(c){h+=rowHTML(c,nums[c.id])});
       if(!on)h+='<button class="row add" data-a="add-card" data-act="'+esc(a.id)+'">+ Add scene</button>';
       h+='</div>';
     }else{
-      h+='<div class="lane" data-lane="'+esc(a.id)+'">';
+      h+='<div class="lane'+(mode==='large'?' large':'')+'" data-lane="'+esc(a.id)+'">';
       list.forEach(function(c){h+=cardHTML(c,nums[c.id])});
       if(!on)h+='<button class="addtile" data-a="add-card" data-act="'+esc(a.id)+'">+ Add scene</button>';
       h+='</div>';
@@ -411,6 +454,9 @@ function cardHTML(c,n){
     '<h3'+(c.heading?'':' class="ph"')+'>'+esc(c.heading||'INT. LOCATION - TIME')+'</h3>'+
     '<p class="sum">'+esc(c.summary||'')+'</p>'+
     (c.turn?'<div class="meta">Turn: '+esc(c.turn)+'</div>':'')+(c.characters?'<div class="meta">'+esc(c.characters)+'</div>':'')+'</button>';
+}
+function tileHTML(c,n,dim){
+  return '<button class="tile '+sKey(c)+(dim?' dim':'')+'" data-a="open-card" data-id="'+esc(c.id)+'" title="'+esc(c.heading||'')+'"><span>'+n+'</span></button>';
 }
 function rowHTML(c,n){
   return '<button class="row" data-a="open-card" data-id="'+esc(c.id)+'"><span class="num">'+n+'</span><span class="rb"><b>'+esc(c.heading||'Untitled scene')+'</b><span class="rs">'+esc(c.summary||'')+'</span></span><i class="dot '+sKey(c)+'"></i></button>';
@@ -738,7 +784,7 @@ document.addEventListener('click',function(e){
         {label:'Export script to Google Docs (.docx)',fn:function(){exportScript(p)}},
         {label:'Export backup file',fn:function(){exportProjects([p],slug(p.title)+'.json')}},
         {label:'Delete project',danger:true,fn:function(){deleteProject(p)}}]);break;
-    case 'mode':db.mode=t.getAttribute('data-m')==='list'?'list':'board';save(true);render();break;
+    case 'mode':db.mode=MODES.indexOf(t.getAttribute('data-m'))>=0?t.getAttribute('data-m'):'board';save(true);render();break;
     case 'add-act':if(p)addAct(p);break;
     case 'act-menu':if(p)actMenu(p,t.getAttribute('data-act'));break;
     case 'add-card':if(p)addCard(p,t.getAttribute('data-act'));break;
@@ -770,6 +816,7 @@ document.addEventListener('keydown',function(e){
 
 /* ---------- drag to reorder (press and hold a card or row) ---------- */
 var drag=null,justDragged=false;
+function isItem(k){var c=k.classList;return c&&(c.contains('card')||c.contains('tile')||(c.contains('row')&&!c.contains('add')))}
 function dragBox(x,y){
   var t=document.elementFromPoint(x,y),box=t&&t.closest('.lane,.rows');
   if(!box){var sec=t&&t.closest('.act');if(sec)box=sec.querySelector('.lane,.rows')}
@@ -780,11 +827,12 @@ function dragFrame(){
   d.ghost.style.left=(d.x-d.offX)+'px';d.ghost.style.top=(d.y-d.offY)+'px';
   var ph=d.ph;if(ph.parentNode)ph.parentNode.removeChild(ph);
   var box=dragBox(d.x,d.y)||d.box;d.box=box;
-  var horiz=box.classList.contains('lane'),ref=null;
-  var kids=Array.prototype.filter.call(box.children,function(k){return k!==d.el&&(k.classList.contains('card')||(k.classList.contains('row')&&!k.classList.contains('add')))});
+  var grid=getComputedStyle(box).display==='grid',horiz=box.classList.contains('lane')&&!grid,ref=null;
+  var kids=Array.prototype.filter.call(box.children,function(k){return k!==d.el&&isItem(k)});
   for(var i=0;i<kids.length;i++){
     var r=kids[i].getBoundingClientRect();
-    if(horiz?d.x<r.left+r.width/2:d.y<r.top+r.height/2){ref=kids[i];break}
+    if(grid){if(d.y<r.bottom&&(d.y<r.top||d.x<r.left+r.width/2)){ref=kids[i];break}}
+    else if(horiz?d.x<r.left+r.width/2:d.y<r.top+r.height/2){ref=kids[i];break}
   }
   if(!ref)ref=box.querySelector(':scope > .addtile, :scope > .row.add');
   box.insertBefore(ph,ref);
@@ -797,7 +845,7 @@ function startDrag(d){
   d.active=true;d.offX=d.x-r.left;d.offY=d.y-r.top;d.box=el.parentNode;
   var g=el.cloneNode(true);g.classList.add('ghost');g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';g.style.height=r.height+'px';
   document.body.appendChild(g);d.ghost=g;
-  var ph=document.createElement('div');ph.className=el.classList.contains('card')?'ph-card':'ph-row';d.ph=ph;
+  var ph=document.createElement('div');ph.className=el.classList.contains('card')?'ph-card':el.classList.contains('tile')?'ph-tile':'ph-row';d.ph=ph;
   el.parentNode.insertBefore(ph,el);el.classList.add('dragsrc');document.body.classList.add('dragging');
   try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}
   d.raf=requestAnimationFrame(dragFrame);
@@ -814,7 +862,7 @@ function endDrag(commit){
       var ids=[];
       Array.prototype.forEach.call(box.children,function(k){
         if(k===d.ph)ids.push(d.el.getAttribute('data-id'));
-        else if(k!==d.el&&k.getAttribute&&k.getAttribute('data-id')&&(k.classList.contains('card')||k.classList.contains('row')))ids.push(k.getAttribute('data-id'));
+        else if(k!==d.el&&k.getAttribute&&k.getAttribute('data-id')&&isItem(k))ids.push(k.getAttribute('data-id'));
       });
       a.cards=ids.map(function(i){return byId[i]}).filter(Boolean);
       if(d.ph.parentNode===box)destName=a.name||'act';
@@ -829,7 +877,7 @@ function endDrag(commit){
 }
 document.addEventListener('pointerdown',function(e){
   if(drag||(e.pointerType==='mouse'&&e.button!==0))return;
-  var el=e.target.closest&&e.target.closest('.card,.row');
+  var el=e.target.closest&&e.target.closest('.card,.row,.tile');
   if(!el||el.classList.contains('add')||!app.contains(el)||!el.getAttribute('data-id'))return;
   var d={el:el,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,active:false};
   drag=d;
@@ -853,7 +901,7 @@ document.addEventListener('pointerup',function(){dragRelease(true)});
 document.addEventListener('pointercancel',function(){dragRelease(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')dragRelease(false)});
 document.addEventListener('touchmove',function(e){if(drag&&drag.active)e.preventDefault()},{passive:false});
-document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.card,.row'))e.preventDefault()});
+document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.card,.row,.tile'))e.preventDefault()});
 document.addEventListener('click',function(e){if(justDragged){e.stopPropagation();e.preventDefault()}},true);
 
 /* ---------- import ---------- */
