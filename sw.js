@@ -1,5 +1,5 @@
 /* Offline cache for Scene Cards. Bump CACHE when you change any file below. */
-var CACHE = 'scriptflow-v2';
+var CACHE = 'scriptflow-v3';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
