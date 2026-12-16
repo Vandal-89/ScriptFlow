@@ -351,7 +351,7 @@ function projectHTML(p){
   }
   if(p.acts.length){
     h+='<div class="tools"><div class="sbox"><input id="q" type="search" placeholder="Search scenes" value="'+esc(F.q)+'" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'+
-      '<div class="chips">'+STATUS.map(function(st){return'<button class="fchip'+(F.status===st?' on':'')+'" data-a="f-status" data-s="'+esc(st)+'">'+esc(st)+'</button>'}).join('')+
+      '<div class="chips"><button class="fchip" data-a="stat-pick" id="statchip"></button>'+
       '<button class="fchip" data-a="char-pick" id="chrchip"></button><button class="fchip" data-a="loc-pick" id="locchip"></button></div><div class="fsum" id="fsum"></div></div>';
   }
   h+='<div id="actsbox">'+actsHTML(p)+'</div>';
@@ -391,7 +391,8 @@ function updateActs(){
   var sy=window.scrollY;
   box.innerHTML=actsHTML(p);
   window.scrollTo(0,sy);
-  document.querySelectorAll('[data-a="f-status"]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===F.status)});
+  var sc=document.getElementById('statchip');
+  if(sc){sc.classList.toggle('on',!!F.status);sc.textContent=F.status?F.status+' \u00d7':'Status \u25be'}
   var cc=document.getElementById('chrchip');
   if(cc){cc.classList.toggle('on',!!F.chr);cc.textContent=F.chr?chrName(p)+' \u00d7':'Character \u25be'}
   var lc=document.getElementById('locchip');
@@ -688,7 +689,11 @@ document.addEventListener('click',function(e){
   var t=e.target.closest('[data-a]');if(!t)return;
   var a=t.getAttribute('data-a'),p=currentProject();
   switch(a){
-    case 'f-status':F.status=F.status===t.getAttribute('data-s')?'':t.getAttribute('data-s');updateActs();break;
+    case 'stat-pick':{
+      if(!p)break;
+      if(F.status){F.status='';updateActs();break}
+      var sct={};STATUS.forEach(function(st){sct[st]=0});allCards(p).forEach(function(x){sct[x.card.status]++});
+      menu('Show scenes marked...',STATUS.map(function(st){return{label:st+' ('+sct[st]+')',fn:function(){F.status=st;updateActs()}}}),true);break}
     case 'f-clear':F=newF();var qi=document.getElementById('q');if(qi)qi.value='';updateActs();break;
     case 'char-pick':{
       if(!p)break;
