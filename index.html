@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ScriptFlow">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#dfe4e1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171d1b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#dfe4e1">
+<script>(function(){var t="light";try{t=localStorage.getItem("scriptflow.theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#171d1b":"#dfe4e1")})();</script>
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -26,10 +26,27 @@
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
   --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
 }
-@media (prefers-color-scheme:dark){
-  :root{--desk:#171d1b;--desk-2:#222a27;--bar:rgba(23,29,27,.88);--ink:#e7ece9;--muted:#9fada6;
-    --accent:#9bb9ea;--accent-ink:#0f1a2e;--margin:#e0605a;--danger:#ff8a80;--card:#f2f0e7;color-scheme:dark}
-}
+:root{color-scheme:light}
+:root[data-theme="dark"]{
+  --desk:#171d1b;--desk-2:#262d2a;--bar:rgba(23,29,27,.88);--ink:#f2f5f3;--muted:#a9b5af;
+  --accent:#9bb9ea;--accent-ink:#0f1a2e;--margin:#e0605a;--danger:#ff8a80;
+  --card:#2e3130;--card-ink:#ffffff;--card-muted:#b9c1bd;--line:#454b49;
+  --c-idea:#b3beb8;--c-draft:#6fd09b;--c-fix:#f3b563;color-scheme:dark}
+:root[data-theme="dark"] .proj .open:active,:root[data-theme="dark"] .row:active,:root[data-theme="dark"] .proj .pm:active{background:rgba(255,255,255,.08)}
+:root[data-theme="dark"] .card h3.ph{color:#7f8984}
+:root[data-theme="dark"] .card:active{filter:brightness(1.15)}
+:root[data-theme="dark"] .item:active{filter:brightness(1.2)}
+:root[data-theme="dark"] .seg button.on{background:var(--card);color:var(--card-ink)}
+:root[data-theme="dark"] .edbody .seg button.on.s-Idea{color:var(--c-idea)}
+:root[data-theme="dark"] .edbody .seg button.on.s-Drafted{color:var(--c-draft)}
+:root[data-theme="dark"] .edbody .seg button.on.s-Needs{color:var(--c-fix)}
+:root[data-theme="dark"] .scrim{background:rgba(0,0,0,.6)}
+.themesw{flex:0 0 auto;position:relative;width:54px;height:30px;padding:0;border:0;border-radius:15px;background:var(--desk-2);box-shadow:inset 0 0 0 1px rgba(128,140,134,.45)}
+.themesw::before{content:"\2600";position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:13px;line-height:1;color:var(--muted)}
+.themesw::after{content:"\263E";position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:13px;line-height:1;color:var(--muted)}
+.themesw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--accent);transition:transform .2s;z-index:1}
+.themesw[aria-checked="true"] i{transform:translateX(24px)}
+.nav .sw-left{margin-left:4px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--desk);color:var(--ink)}
 body{font:17px/1.4 var(--sans);-webkit-text-size-adjust:100%;overscroll-behavior-y:none;min-height:100vh}
@@ -191,6 +208,16 @@ function allCards(p){var out=[];p.acts.forEach(function(a){a.cards.forEach(funct
 function locate(p,cid){for(var i=0;i<p.acts.length;i++){var j=p.acts[i].cards.findIndex(function(c){return c.id===cid});if(j>=0)return{ai:i,ci:j,act:p.acts[i],card:p.acts[i].cards[j]}}return null}
 function fmtDate(t){try{return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}catch(e){return''}}
 
+/* ---------- theme ---------- */
+function curTheme(){return document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light'}
+function themeSwitch(){var d=curTheme()==='dark';return'<button class="themesw" role="switch" aria-checked="'+d+'" aria-label="Dark mode" data-a="theme-toggle"><i></i></button>'}
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem('scriptflow.theme',t)}catch(e){}
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#171d1b':'#dfe4e1');
+  document.querySelectorAll('.themesw').forEach(function(b){b.setAttribute('aria-checked',t==='dark')});
+}
+
 /* ---------- routing ---------- */
 var app=document.getElementById('app'),editor=document.getElementById('editor'),sheetRoot=document.getElementById('sheet-root'),toastEl=document.getElementById('toast');
 var appPushed=false,editorPushed=false,lastKey='';
@@ -216,7 +243,7 @@ function render(){
 }
 
 function homeHTML(){
-  var h='<header class="nav"><div class="ttl"></div><button class="nbtn more" data-a="home-menu" aria-label="More options">&middot;&middot;&middot;</button></header><main class="pad">';
+  var h='<header class="nav">'+themeSwitch()+'<div class="ttl"></div><button class="nbtn more" data-a="home-menu" aria-label="More options">&middot;&middot;&middot;</button></header><main class="pad">';
   h+='<h1 class="big">ScriptFlow</h1><p class="sub">Your projects. Everything is saved on this phone.</p>';
   if(!db.projects.length){
     h+='<div class="empty"><b>No projects yet</b>Tap New project to start your first one, or open the menu to import a backup.</div>';
@@ -236,7 +263,7 @@ function homeHTML(){
 
 function projectHTML(p){
   var n=0,counts={'Idea':0,'Drafted':0,'Needs work':0};
-  var h='<header class="nav"><button class="nbtn back" data-a="back">&#8249; Projects</button><div class="ttl">'+esc(p.title)+'</div><button class="nbtn more" data-a="proj-menu" aria-label="Project options">&middot;&middot;&middot;</button></header><main class="pad">';
+  var h='<header class="nav"><button class="nbtn back" data-a="back">&#8249; Projects</button><div class="ttl">'+esc(p.title)+'</div>'+themeSwitch()+'<button class="nbtn more" data-a="proj-menu" aria-label="Project options">&middot;&middot;&middot;</button></header><main class="pad">';
   allCards(p).forEach(function(x){counts[x.card.status]++});
   var total=sceneCount(p);
   h+='<div class="seg" role="tablist"><button data-a="mode" data-m="board" class="'+(db.mode!=='list'?'on':'')+'">Cards</button><button data-a="mode" data-m="list" class="'+(db.mode==='list'?'on':'')+'">List</button></div>';
@@ -533,6 +560,7 @@ document.addEventListener('click',function(e){
   var t=e.target.closest('[data-a]');if(!t)return;
   var a=t.getAttribute('data-a'),p=currentProject();
   switch(a){
+    case 'theme-toggle':setTheme(curTheme()==='dark'?'light':'dark');break;
     case 'sheet-close':closeSheet();break;
     case 'menu-pick':{var it=sheetCb&&sheetCb.items[+t.getAttribute('data-i')];closeSheet();if(it&&it.fn)it.fn();break}
     case 'form-ok':{
