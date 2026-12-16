@@ -17,6 +17,7 @@ An index-card scene board for screenwriters, built for iPhone. Open it to see yo
 - **Search and filter:** above the cards, search headings, summaries, turns and characters, filter by status (**Status** button), or switch views with Large, Cards, Compact (a zoomed-out grid of every scene, numbered, with status colors; filters dim the scenes that do not match) and List, or tap **Location** to see every scene at a place, or **Character** to see every scene a character is in, in order. Tap **Clear** to reset.
 - **Drag to reorder:** press and hold a card (or a List row) until it lifts, then drag it. Drop it in another act to move it there. Drag near the edge to scroll. Clear any search or filter first.
 - **Backup reminder:** a banner on the first screen appears if it has been a week since you exported all projects. **Later** hides it for two days.
+- **Script breakdown export:** project menu → Export script breakdown. Report (.docx), scene spreadsheet (.csv), or character-by-scene grid (.csv).
 - **Dark mode:** the sun/moon switch at the top.
 - **Outline:** project `...` menu, then **Show outline** to copy or share the whole project as text.
 

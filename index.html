@@ -281,15 +281,19 @@ var MODES=['large','board','grid','list'];
 function curMode(){return MODES.indexOf(db.mode)>=0?db.mode:'board'}
 function filterOn(){return !!(F.q||F.status||F.chr||F.loc)}
 var TIMEW={};'day night morning evening afternoon dawn dusk later continuous sunset sunrise midnight noon twilight early late moments same before after that next the hours minutes days sol of'.split(' ').forEach(function(w){TIMEW[w]=1});
-function locName(h){
-  var t=String(h||'').replace(/\s+/g,' ').trim().replace(/^(?:INT\.?\/EXT\.?|EXT\.?\/INT\.?|I\/E\.?|INT\.?|EXT\.?)\s*/i,'').replace(/^[-.\s]+/,'');
-  var parts=t.split(/\s+-\s+/);
+function parseHeading(h){
+  var t=String(h||'').replace(/\s+/g,' ').trim(),ie='';
+  var m=t.match(/^(INT\.?\/EXT\.?|EXT\.?\/INT\.?|I\/E\.?|INT\.?|EXT\.?)\s*/i);
+  if(m){var u=m[1].toUpperCase();ie=/^(INT\.?\/EXT|EXT\.?\/INT|I\/E)/.test(u)?'INT/EXT':(u.indexOf('INT')===0?'INT':'EXT');t=t.slice(m[0].length)}
+  t=t.replace(/^[-.\s]+/,'');
+  var parts=t.split(/\s+-\s+/),time=[];
   while(parts.length>1){
     var last=parts[parts.length-1].toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean);
-    if(last.length&&last.every(function(w){return TIMEW[w]||/^\d+$/.test(w)}))parts.pop();else break;
+    if(last.length&&last.every(function(w){return TIMEW[w]||/^\d+$/.test(w)}))time.unshift(parts.pop());else break;
   }
-  return parts.join(' - ').trim();
+  return{ie:ie,loc:parts.join(' - ').trim(),time:time.join(' - ').trim()};
 }
+function locName(h){return parseHeading(h).loc}
 function locMap(p){
   var m={};
   allCards(p).forEach(function(x){
@@ -672,6 +676,111 @@ function exportScript(p){
   shareBlob(name,buildScriptDocx(p));
 }
 
+/* ---------- script breakdown export ---------- */
+function bdCharName(n){return n.toUpperCase()}
+function numRanges(a){
+  a=a.slice().sort(function(x,y){return x-y});var out=[],i=0;
+  while(i<a.length){var j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;out.push(j>i?a[i]+'-'+a[j]:''+a[i]);i=j+1}
+  return out.join(', ');
+}
+function timeBucket(t){
+  t=String(t||'').toUpperCase();
+  if(/NIGHT|MIDNIGHT/.test(t))return'Night';
+  if(/DAWN|DUSK|SUNSET|SUNRISE|TWILIGHT|EVENING/.test(t))return'Dawn / dusk';
+  if(/DAY|MORNING|AFTERNOON|NOON/.test(t))return'Day';
+  return'Unspecified';
+}
+function breakdownData(p){
+  var scenes=[],n=0,chars={},locs={},ieC={'INT':0,'EXT':0,'INT/EXT':0,'':0},tb={'Day':0,'Night':0,'Dawn / dusk':0,'Unspecified':0};
+  p.acts.forEach(function(a){
+    a.cards.forEach(function(c){
+      n++;
+      var ph=parseHeading(c.heading),names=[],seen={};
+      splitChars(c.characters).forEach(function(x){var k=x.toLowerCase();if(seen[k])return;seen[k]=1;names.push(bdCharName(x))});
+      var sc={n:n,act:a.name||'Act',ie:ph.ie,loc:ph.loc.toUpperCase(),time:ph.time.toUpperCase(),heading:(c.heading||'').trim().toUpperCase(),chars:names,summary:(c.summary||'').trim(),turn:(c.turn||'').trim(),status:c.status};
+      scenes.push(sc);
+      ieC[ph.ie]=(ieC[ph.ie]||0)+1;tb[timeBucket(ph.time)]++;
+      names.forEach(function(nm){var o=chars[nm]||(chars[nm]={name:nm,scenes:[]});o.scenes.push(n)});
+      if(sc.loc){var lo=locs[sc.loc]||(locs[sc.loc]={name:sc.loc,scenes:[],ie:{}});lo.scenes.push(n);if(sc.ie)lo.ie[sc.ie]=1}
+    });
+  });
+  var cl=Object.keys(chars).map(function(k){return chars[k]}).sort(function(a,b){return b.scenes.length-a.scenes.length||a.name.localeCompare(b.name)});
+  var ll=Object.keys(locs).map(function(k){return locs[k]}).sort(function(a,b){return b.scenes.length-a.scenes.length||a.name.localeCompare(b.name)});
+  return{scenes:scenes,chars:cl,locs:ll,ie:ieC,time:tb};
+}
+function csvCell(v){v=String(v==null?'':v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvBlob(rows){return new Blob(['﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n')],{type:'text/csv'})}
+function bdName(p,suffix){return(p.title||'Script').replace(/[\\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()+' - '+suffix}
+function exportSceneCsv(p){
+  var d=breakdownData(p);
+  var rows=[['Scene','Act','INT/EXT','Location','Time','Heading','Characters','Description','Turn','Status']];
+  d.scenes.forEach(function(s){rows.push([s.n,s.act,s.ie,s.loc,s.time,s.heading,s.chars.join('; '),s.summary,s.turn,s.status])});
+  shareBlob(bdName(p,'Scene breakdown.csv'),csvBlob(rows));
+}
+function exportCharGridCsv(p){
+  var d=breakdownData(p);
+  var rows=[['Scene','Heading'].concat(d.chars.map(function(c){return c.name}))];
+  d.scenes.forEach(function(s){rows.push([s.n,s.heading].concat(d.chars.map(function(c){return s.chars.indexOf(c.name)>=0?'X':''})))});
+  rows.push(['','Total scenes'].concat(d.chars.map(function(c){return c.scenes.length})));
+  shareBlob(bdName(p,'Character grid.csv'),csvBlob(rows));
+}
+function wcell(w,text,o){
+  o=o||{};
+  var rpr='<w:sz w:val="'+(o.sz||17)+'"/>'+(o.bold?'<w:b/>':'');
+  var tcpr='<w:tcW w:w="'+w+'" w:type="dxa"/>'+(o.span?'<w:gridSpan w:val="'+o.span+'"/>':'')+(o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':'');
+  return'<w:tc><w:tcPr>'+tcpr+'</w:tcPr>'+wpara('<w:spacing w:before="30" w:after="30"/>',wruns(text,rpr))+'</w:tc>';
+}
+function wtable(widths,head,rows){
+  var total=widths.reduce(function(a,b){return a+b},0);
+  var borders=['top','left','bottom','right','insideH','insideV'].map(function(k){return'<w:'+k+' w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>'}).join('');
+  var x='<w:tbl><w:tblPr><w:tblW w:w="'+total+'" w:type="dxa"/><w:tblBorders>'+borders+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(function(w){return'<w:gridCol w:w="'+w+'"/>'}).join('')+'</w:tblGrid>';
+  x+='<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>'+head.map(function(h,i){return wcell(widths[i],h,{bold:1,fill:'E3E3E3'})}).join('')+'</w:tr>';
+  rows.forEach(function(r){
+    if(r.actRow)x+='<w:tr><w:trPr><w:cantSplit/></w:trPr>'+wcell(total,r.actRow,{bold:1,fill:'F2F2F2',span:widths.length})+'</w:tr>';
+    else x+='<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r.map(function(t,i){return wcell(widths[i],t)}).join('')+'</w:tr>';
+  });
+  return x+'</w:tbl>';
+}
+function buildBreakdownDocx(p){
+  var d=breakdownData(p),body=[];
+  function h1(t){body.push(wpara('<w:keepNext/><w:spacing w:before="360" w:after="120"/>',wruns(t,'<w:b/><w:sz w:val="26"/>')))}
+  function line(t,b){body.push(wpara('<w:spacing w:before="0" w:after="40"/>',wruns(t,'<w:sz w:val="20"/>'+(b?'<w:b/>':''))))}
+  body.push(wpara('<w:spacing w:after="80"/>',wruns((p.title||'Untitled').toUpperCase()+' - SCRIPT BREAKDOWN','<w:b/><w:sz w:val="34"/>')));
+  line(d.scenes.length+' scenes  |  '+d.chars.length+' characters  |  '+d.locs.length+' locations');
+  line('INT '+d.ie['INT']+'  |  EXT '+d.ie['EXT']+(d.ie['INT/EXT']?'  |  INT/EXT '+d.ie['INT/EXT']:'')+(d.ie['']?'  |  No INT/EXT '+d.ie['']:''));
+  line('Day '+d.time['Day']+'  |  Night '+d.time['Night']+'  |  Dawn / dusk '+d.time['Dawn / dusk']+'  |  Unspecified '+d.time['Unspecified']);
+  line('Scenes per act: '+p.acts.map(function(a){return(a.name||'Act')+' '+a.cards.length}).join('  |  '));
+  h1('Scene breakdown');
+  var W1=[600,850,3100,1500,3500,4850],rows=[],ai=0,scn=0;
+  p.acts.forEach(function(a){
+    rows.push({actRow:(a.name||'Act')+(a.note?' - '+a.note:'')});
+    a.cards.forEach(function(){var s=d.scenes[scn++];rows.push([String(s.n),s.ie,s.loc||s.heading,s.time,s.chars.join(', '),s.summary])});
+  });
+  body.push(wtable(W1,['#','I/E','Location','Time','Characters','Description'],rows));
+  h1('Characters');
+  body.push(wtable([2800,1100,1100,1100,8300],['Character','Scenes','First','Last','Scene numbers'],d.chars.map(function(c){var a=c.scenes;return[c.name,String(a.length),String(Math.min.apply(null,a)),String(Math.max.apply(null,a)),numRanges(a)]})));
+  h1('Locations');
+  body.push(wtable([5200,1000,1300,6900],['Location','Scenes','I/E','Scene numbers'],d.locs.map(function(l){return[l.name,String(l.scenes.length),Object.keys(l.ie).join(' / '),numRanges(l.scenes)]})));
+  var sect='<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
+  var doc=XMLH+'<w:document '+W+'><w:body>'+body.join('')+sect+'</w:body></w:document>';
+  var styles=XMLH+'<w:styles '+W+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>'+
+    '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'+
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>';
+  var ct=XMLH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'+
+    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
+  var rels=XMLH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  var drels=XMLH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  return zip([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'word/document.xml',data:doc},{name:'word/styles.xml',data:styles},{name:'word/_rels/document.xml.rels',data:drels}]);
+}
+function exportBreakdown(p){
+  if(!sceneCount(p)){toast('Add some scenes first');return}
+  menu('Script breakdown',[
+    {label:'Breakdown report (.docx, opens in Google Docs)',fn:function(){shareBlob(bdName(p,'Breakdown.docx'),buildBreakdownDocx(p))}},
+    {label:'Scene spreadsheet (.csv)',fn:function(){exportSceneCsv(p)}},
+    {label:'Character grid (.csv)',fn:function(){exportCharGridCsv(p)}}],true);
+}
+
 /* ---------- editor ---------- */
 var editorFocus=false,editingId=null;
 function openEditor(p,cid){
@@ -782,6 +891,7 @@ document.addEventListener('click',function(e){
         {label:'Rename project',fn:function(){renameProject(p)}},
         {label:'Show outline (copy or share)',fn:function(){showText('Outline',outline(p))}},
         {label:'Export script to Google Docs (.docx)',fn:function(){exportScript(p)}},
+        {label:'Export script breakdown...',fn:function(){exportBreakdown(p)}},
         {label:'Export backup file',fn:function(){exportProjects([p],slug(p.title)+'.json')}},
         {label:'Delete project',danger:true,fn:function(){deleteProject(p)}}]);break;
     case 'mode':db.mode=MODES.indexOf(t.getAttribute('data-m'))>=0?t.getAttribute('data-m'):'board';save(true);render();break;
