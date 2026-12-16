@@ -14,7 +14,7 @@ An index-card scene board for screenwriters, built for iPhone. Open it to see yo
 - **Acts:** inside a project, tap **Add act**. The `...` beside an act renames, reorders or deletes it.
 - **Cards:** tap **Add scene** in an act. Each card has a scene heading, a short paragraph, a Turn line, characters and a status. Swipe the lane sideways to move through an act, or switch to **List** to scan every scene.
 - **Editing:** tap a card. Use the arrows at the top to flip to the previous or next scene, and Move earlier or Move later to reorder.
-- **Search and filter:** above the cards, search headings, summaries, turns and characters, filter by status, or tap **Character** to see every scene a character is in, in order. Tap **Clear** to reset.
+- **Search and filter:** above the cards, search headings, summaries, turns and characters, filter by status, or tap **Location** to see every scene at a place, or **Character** to see every scene a character is in, in order. Tap **Clear** to reset.
 - **Drag to reorder:** press and hold a card (or a List row) until it lifts, then drag it. Drop it in another act to move it there. Drag near the edge to scroll. Clear any search or filter first.
 - **Backup reminder:** a banner on the first screen appears if it has been a week since you exported all projects. **Later** hides it for two days.
 - **Dark mode:** the sun/moon switch at the top.

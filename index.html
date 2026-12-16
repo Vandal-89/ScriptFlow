@@ -149,6 +149,10 @@ main{padding-bottom:calc(110px + var(--sab))}
 .field>span{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .field input,.field textarea,.field select{display:block;width:100%;border:1px solid var(--desk-2);border-radius:10px;background:var(--card);color:var(--card-ink);padding:11px 12px;min-height:46px}
 .field textarea{min-height:130px;resize:none;line-height:1.45}
+.sheethd{position:sticky;top:-8px;z-index:2;display:flex;align-items:center;margin:-8px -2px 8px;padding:8px 2px 4px;background:var(--desk)}
+.sheethd h2{flex:1;margin:0;padding:0 44px}
+.sheetx{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--ink);font-size:30px;line-height:1}
+.sheetx:active{background:var(--desk-2)}
 .sheet textarea.out{min-height:46vh;font:14px/1.5 var(--mono)}
 .btnrow{display:flex;gap:8px}
 .btnrow .item{margin-bottom:8px}
@@ -235,8 +239,27 @@ function locate(p,cid){for(var i=0;i<p.acts.length;i++){var j=p.acts[i].cards.fi
 function fmtDate(t){try{return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}catch(e){return''}}
 
 /* ---------- filters ---------- */
-var F={q:'',status:'',chr:''};
-function filterOn(){return !!(F.q||F.status||F.chr)}
+function newF(){return{q:'',status:'',chr:'',loc:''}}
+var F=newF();
+function filterOn(){return !!(F.q||F.status||F.chr||F.loc)}
+var TIMEW={};'day night morning evening afternoon dawn dusk later continuous sunset sunrise midnight noon twilight early late moments same before after that next the hours minutes days sol of'.split(' ').forEach(function(w){TIMEW[w]=1});
+function locName(h){
+  var t=String(h||'').replace(/\s+/g,' ').trim().replace(/^(?:INT\.?\/EXT\.?|EXT\.?\/INT\.?|I\/E\.?|INT\.?|EXT\.?)\s*/i,'').replace(/^[-.\s]+/,'');
+  var parts=t.split(/\s+-\s+/);
+  while(parts.length>1){
+    var last=parts[parts.length-1].toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean);
+    if(last.length&&last.every(function(w){return TIMEW[w]||/^\d+$/.test(w)}))parts.pop();else break;
+  }
+  return parts.join(' - ').trim();
+}
+function locMap(p){
+  var m={};
+  allCards(p).forEach(function(x){
+    var n=locName(x.card.heading);if(!n)return;
+    var k=n.toLowerCase();if(!m[k])m[k]={name:n.toUpperCase(),key:k,count:0};m[k].count++;
+  });
+  return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name)});
+}
 function splitChars(s){return String(s||'').replace(/\([^)]*\)/g,' ').split(/\s*(?:,|;|\/|&|\band\b)\s*/i).map(function(x){return x.trim()}).filter(Boolean)}
 function charMap(p){
   var m={};
@@ -248,6 +271,7 @@ function charMap(p){
 }
 function matches(c){
   if(F.status&&c.status!==F.status)return false;
+  if(F.loc&&locName(c.heading).toLowerCase()!==F.loc)return false;
   if(F.chr&&!splitChars(c.characters).some(function(n){return n.toLowerCase()===F.chr}))return false;
   if(F.q){
     var hay=(c.heading+' '+c.summary+' '+c.turn+' '+c.characters).toLowerCase();
@@ -285,7 +309,7 @@ function render(){
   app.innerHTML=r.screen==='home'?homeHTML():projectHTML(r.p);
   if(key===lastKey){window.scrollTo(0,sy);document.querySelectorAll('[data-lane]').forEach(function(l){var v=lanes[l.getAttribute('data-lane')];if(v)l.scrollLeft=v})}
   else window.scrollTo(0,0);
-  if(key!==lastKey)F={q:'',status:'',chr:''};
+  if(key!==lastKey)F=newF();
   lastKey=key;
   if(r.cid)openEditor(r.p,r.cid);else closeEditorDom();
   if(r.screen==='project'&&!r.cid)updateActs();
@@ -328,7 +352,7 @@ function projectHTML(p){
   if(p.acts.length){
     h+='<div class="tools"><div class="sbox"><input id="q" type="search" placeholder="Search scenes" value="'+esc(F.q)+'" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'+
       '<div class="chips">'+STATUS.map(function(st){return'<button class="fchip'+(F.status===st?' on':'')+'" data-a="f-status" data-s="'+esc(st)+'">'+esc(st)+'</button>'}).join('')+
-      '<button class="fchip" data-a="char-pick" id="chrchip"></button></div><div class="fsum" id="fsum"></div></div>';
+      '<button class="fchip" data-a="char-pick" id="chrchip"></button><button class="fchip" data-a="loc-pick" id="locchip"></button></div><div class="fsum" id="fsum"></div></div>';
   }
   h+='<div id="actsbox">'+actsHTML(p)+'</div>';
   h+='</main><div class="bottombar"><button class="primary" data-a="add-act">+ Add act</button></div>';
@@ -359,6 +383,7 @@ function actsHTML(p){
   if(on&&!shown)h+='<div class="nomatch">No scenes match.</div>';
   return h;
 }
+function locLabel(p){var m=locMap(p).find(function(x){return x.key===F.loc});var n=m?m.name:F.loc;return n.length>22?n.slice(0,21)+'\u2026':n}
 function chrName(p){var m=charMap(p).find(function(x){return x.key===F.chr});return m?m.name:F.chr}
 function updateActs(){
   var p=currentProject();if(!p)return;
@@ -369,6 +394,8 @@ function updateActs(){
   document.querySelectorAll('[data-a="f-status"]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===F.status)});
   var cc=document.getElementById('chrchip');
   if(cc){cc.classList.toggle('on',!!F.chr);cc.textContent=F.chr?chrName(p)+' \u00d7':'Character \u25be'}
+  var lc=document.getElementById('locchip');
+  if(lc){lc.classList.toggle('on',!!F.loc);lc.textContent=F.loc?locLabel(p)+' \u00d7':'Location \u25be'}
   var fs=document.getElementById('fsum');
   if(fs){
     if(filterOn()){
@@ -392,9 +419,9 @@ function rowHTML(c,n){
 var sheetCb=null;
 function sheet(inner){sheetRoot.innerHTML='<div class="scrim" data-a="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true">'+inner+'</div>';sheetRoot.classList.add('open')}
 function closeSheet(){sheetRoot.classList.remove('open');sheetRoot.innerHTML='';sheetCb=null}
-function menu(title,items){
+function menu(title,items,closable){
   sheetCb={items:items};
-  var h=title?'<h2>'+esc(title)+'</h2>':'';
+  var h=closable?'<div class="sheethd"><h2>'+esc(title)+'</h2><button class="sheetx" data-a="sheet-close" aria-label="Close">&times;</button></div>':(title?'<h2>'+esc(title)+'</h2>':'');
   items.forEach(function(it,i){h+='<button class="item'+(it.danger?' danger':'')+'" data-a="menu-pick" data-i="'+i+'">'+esc(it.label)+'</button>'});
   h+='<button class="item cancel" data-a="sheet-close">Cancel</button>';
   sheet(h);
@@ -662,13 +689,19 @@ document.addEventListener('click',function(e){
   var a=t.getAttribute('data-a'),p=currentProject();
   switch(a){
     case 'f-status':F.status=F.status===t.getAttribute('data-s')?'':t.getAttribute('data-s');updateActs();break;
-    case 'f-clear':F={q:'',status:'',chr:''};var qi=document.getElementById('q');if(qi)qi.value='';updateActs();break;
+    case 'f-clear':F=newF();var qi=document.getElementById('q');if(qi)qi.value='';updateActs();break;
     case 'char-pick':{
       if(!p)break;
       if(F.chr){F.chr='';updateActs();break}
       var cm=charMap(p);
       if(!cm.length){toast('No characters listed on any card yet');break}
-      menu('Show scenes with...',cm.map(function(c){return{label:c.name+' ('+c.count+')',fn:function(){F.chr=c.key;updateActs()}}}));break}
+      menu('Show scenes with...',cm.map(function(c){return{label:c.name+' ('+c.count+')',fn:function(){F.chr=c.key;updateActs()}}}),true);break}
+    case 'loc-pick':{
+      if(!p)break;
+      if(F.loc){F.loc='';updateActs();break}
+      var lm=locMap(p);
+      if(!lm.length){toast('No scene headings yet');break}
+      menu('Show scenes at...',lm.map(function(l){return{label:l.name+' ('+l.count+')',fn:function(){F.loc=l.key;updateActs()}}}),true);break}
     case 'backup-now':exportProjects(db.projects,'scriptflow-backup.json');render();break;
     case 'backup-later':db.snooze=Date.now()+2*864e5;save(true);render();break;
     case 'theme-toggle':setTheme(curTheme()==='dark'?'light':'dark');break;
